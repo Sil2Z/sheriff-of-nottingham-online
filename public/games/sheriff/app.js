@@ -65,13 +65,36 @@
       .replace(/"/g, '&quot;');
   }
 
-  function emitAck(event, payload = {}) {
+  function waitForSocketConnect(timeoutMs = 6000) {
     return new Promise((resolve) => {
-      if (!socket.connected) {
-        socket.connect();
-        showToast('กำลังเชื่อมต่อเซิร์ฟเวอร์ใหม่ กรุณารอสักครู่แล้วกดอีกครั้ง', true);
-        resolve(null);
+      if (socket.connected) {
+        resolve(true);
         return;
+      }
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        socket.off('connect', onConn);
+        resolve(ok);
+      };
+      const onConn = () => finish(true);
+      const t = setTimeout(() => finish(false), timeoutMs);
+      socket.once('connect', onConn);
+      if (socket.disconnected) socket.connect();
+    });
+  }
+
+  function emitAck(event, payload = {}) {
+    return new Promise(async (resolve) => {
+      if (!socket.connected) {
+        const ok = await waitForSocketConnect(6000);
+        if (!ok) {
+          showToast('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองอีกครั้ง', true);
+          resolve(null);
+          return;
+        }
       }
       let settled = false;
       const timer = setTimeout(() => {
@@ -80,7 +103,7 @@
         showToast('การเชื่อมต่อช้า กำลังซิงค์ข้อมูลห้องใหม่...', true);
         if (myRoomCode) socket.emit('room:sync');
         resolve(null);
-      }, 7000);
+      }, 8000);
 
       socket.emit(event, payload, (res) => {
         if (settled) return;

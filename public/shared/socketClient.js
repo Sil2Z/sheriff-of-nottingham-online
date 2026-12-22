@@ -7,13 +7,36 @@ window.HubSocket = (() => {
     const socket = io();
     let hasConnectedBefore = false;
 
-    function emitAck(event, payload = {}, timeoutMs = 7500) {
+    function waitForConnect(timeoutMs = 6000) {
       return new Promise((resolve) => {
-        if (!socket.connected) {
-          socket.connect();
-          if (onToast) onToast('กำลังเชื่อมต่อเซิร์ฟเวอร์ใหม่ กรุณารอสักครู่แล้วกดอีกครั้ง', true);
-          resolve(null);
+        if (socket.connected) {
+          resolve(true);
           return;
+        }
+        let done = false;
+        const finish = (ok) => {
+          if (done) return;
+          done = true;
+          clearTimeout(t);
+          socket.off('connect', onConn);
+          resolve(ok);
+        };
+        const onConn = () => finish(true);
+        const t = setTimeout(() => finish(false), timeoutMs);
+        socket.once('connect', onConn);
+        if (socket.disconnected) socket.connect();
+      });
+    }
+
+    function emitAck(event, payload = {}, timeoutMs = 8000) {
+      return new Promise(async (resolve) => {
+        if (!socket.connected) {
+          const connected = await waitForConnect(6000);
+          if (!connected) {
+            if (onToast) onToast('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองอีกครั้ง', true);
+            resolve(null);
+            return;
+          }
         }
         let settled = false;
         const timer = setTimeout(() => {
