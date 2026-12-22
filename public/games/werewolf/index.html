@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>แวร์วูฟ / หมาป่า — Board Game Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/shared/base.css" />
+  <link rel="stylesheet" href="/games/werewolf/styles.css" />
+</head>
+<body class="phase-lobby">
+  <div id="toast-container"></div>
+  <div id="reconnect-banner" class="reconnect-banner hidden">🔄 สัญญาณขาดหาย กำลังเชื่อมต่อใหม่ให้อัตโนมัติ...</div>
+
+  <!-- ========== CONNECTING SCREEN ========== -->
+  <section id="screen-loading" class="screen active">
+    <div class="ww-card center-card">
+      <div class="ww-emblem">🐺</div>
+      <h2>แวร์วูฟ / หมาป่า</h2>
+      <p id="ww-connecting-text" class="hint-text">กำลังเชื่อมต่อเข้าสู่หมู่บ้าน...</p>
+      <a href="/" class="btn btn-ghost btn-sm" style="margin-top:14px;">← กลับหน้าหลักรวมเกม</a>
+    </div>
+  </section>
+
+  <!-- ========== LOBBY SCREEN ========== -->
+  <section id="screen-lobby" class="screen">
+    <div class="ww-lobby-card">
+      <div class="ww-lobby-head">
+        <div>
+          <span class="tag-pill purple">🐺 ห้องรอผู้เล่น • แวร์วูฟ</span>
+          <h2 id="lobby-room-title">หมู่บ้านหมาป่า</h2>
+        </div>
+        <div class="room-code-box">
+          <span class="hint-text">รหัสห้อง</span>
+          <strong id="lobby-room-code">----</strong>
+          <button id="btn-copy-link" class="btn btn-ghost btn-sm">📋 เชิญเพื่อน</button>
+        </div>
+      </div>
+
+      <div class="ww-lobby-grid">
+        <div>
+          <div class="row-between" style="margin-bottom:10px;">
+            <h3>ผู้เล่นในหมู่บ้าน (<span id="lobby-count">0</span>/12)</h3>
+            <span class="hint-text">เริ่มได้เมื่อมี 5–12 คน</span>
+          </div>
+          <div id="lobby-players" class="ww-lobby-players"></div>
+
+          <div id="lobby-host-controls" class="host-controls">
+            <button id="btn-add-bot" class="btn btn-secondary">🤖 เพิ่มบอท AI</button>
+            <button id="btn-start-game" class="btn btn-wolf btn-lg">🌕 เริ่มเกมแวร์วูฟ!</button>
+          </div>
+          <p id="lobby-wait-msg" class="hint-text hidden" style="margin-top:12px;text-align:center;">รอหัวหน้าห้องกดเริ่มเกม...</p>
+        </div>
+
+        <div class="ww-lobby-chat">
+          <h3>💬 แชทก่อนเริ่มเกม</h3>
+          <div id="lobby-chat-list" class="chat-list"></div>
+          <form id="lobby-chat-form" class="chat-form">
+            <input id="lobby-chat-input" type="text" maxlength="200" placeholder="พิมพ์ทักทายเพื่อน..." autocomplete="off" />
+            <button type="submit" class="btn btn-wolf btn-sm">ส่ง</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="ww-lobby-foot">
+        <button id="btn-leave-lobby" class="btn btn-ghost btn-sm">🚪 ออกจากห้อง / กลับหน้าหลัก</button>
+        <button id="btn-open-rules-lobby" class="btn btn-ghost btn-sm">📖 กติกา & บทบาท</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== MAIN GAME SCREEN ========== -->
+  <section id="screen-game" class="screen">
+    <header class="ww-topbar">
+      <div class="ww-topbar-left">
+        <span id="phase-badge" class="phase-pill">🌙 คืนที่ 1</span>
+        <span id="timer-badge" class="timer-pill">⏱️ --</span>
+      </div>
+      <div id="topbar-status" class="ww-topbar-status">กำลังเริ่มเกม...</div>
+      <div class="ww-topbar-right">
+        <button id="btn-mobile-chat" class="btn btn-secondary btn-sm mobile-only">💬 แชท <span id="mobile-unread" class="unread hidden">0</span></button>
+        <button id="btn-toggle-sound" class="btn btn-ghost btn-sm" title="เปิด/ปิดเสียง">🔊</button>
+        <button id="btn-open-rules-game" class="btn btn-ghost btn-sm">📖</button>
+        <button id="btn-leave-game" class="btn btn-danger btn-sm">🚪 ออก</button>
+      </div>
+    </header>
+
+    <div class="ww-layout">
+      <main class="ww-board">
+        <!-- Secret Role Card (Tap to Reveal/Hide) -->
+        <div class="role-banner">
+          <div id="my-role-card" class="my-role-card hidden-role" title="แตะเพื่อซ่อน/เปิดดูบทบาท">
+            <div class="role-front">
+              <span id="my-role-emoji" class="role-emoji">❓</span>
+              <div>
+                <div class="role-title-row">
+                  <strong id="my-role-name">แตะเพื่อดูบทบาทลับ</strong>
+                  <span id="my-alive-badge" class="tag-pill gold">มีชีวิต</span>
+                </div>
+                <p id="my-role-desc" class="hint-text">กันเพื่อนแอบมองหน้าจอ แตะซ้ำเพื่อซ่อนได้ตลอดเวลา</p>
+              </div>
+            </div>
+            <button type="button" id="btn-toggle-role" class="btn btn-ghost btn-sm">👁️ แสดง</button>
+          </div>
+          <div id="seer-history-box" class="seer-history hidden"></div>
+        </div>
+
+        <!-- Phase Action Banner -->
+        <div id="phase-action-box" class="phase-action-box"></div>
+
+        <!-- Village Players Grid -->
+        <div id="village-grid" class="village-grid"></div>
+      </main>
+
+      <!-- Sidebar Chat & Log -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+      <aside id="ww-sidebar" class="ww-sidebar">
+        <div class="sidebar-head mobile-only">
+          <strong>💬 แชท & บันทึกหมู่บ้าน</strong>
+          <button id="btn-close-sidebar" class="btn btn-ghost btn-sm">✕ ปิด</button>
+        </div>
+        <div id="chat-channel-tabs" class="channel-tabs">
+          <button class="channel-tab active" data-ch="public">💬 หมู่บ้าน</button>
+          <button class="channel-tab hidden" data-ch="werewolf">🐺 ลับหมาป่า</button>
+          <button class="channel-tab hidden" data-ch="dead">👻 วิญญาณ</button>
+          <button class="channel-tab" data-ch="log">📜 บันทึก</button>
+        </div>
+        <div id="chat-panel" class="sidebar-panel active">
+          <div id="game-chat-list" class="chat-list"></div>
+          <form id="game-chat-form" class="chat-form">
+            <input id="game-chat-input" type="text" maxlength="200" placeholder="พิมพ์ข้อความ..." autocomplete="off" />
+            <button type="submit" class="btn btn-wolf btn-sm">ส่ง</button>
+          </form>
+        </div>
+        <div id="log-panel" class="sidebar-panel">
+          <div id="game-log-list" class="log-list"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== GAME OVER MODAL ========== -->
+  <div id="modal-gameover" class="modal hidden">
+    <div class="modal-content" style="max-width:600px;">
+      <div style="text-align:center;margin-bottom:16px;">
+        <div id="go-icon" style="font-size:3rem;">🎉</div>
+        <h2 id="go-title">จบเกม!</h2>
+        <p id="go-reason" class="hint-text"></p>
+      </div>
+      <div id="go-roles-list" class="go-roles-list"></div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+        <button id="btn-restart" class="btn btn-wolf btn-lg hidden">🔄 กลับล็อบบี้เล่นใหม่</button>
+        <button id="btn-go-hub" class="btn btn-secondary btn-lg">🚪 กลับหน้าหลักรวมเกม</button>
+        <p id="go-wait-msg" class="hint-text hidden">รอหัวหน้าห้องกดเล่นรอบใหม่...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== RULES MODAL ========== -->
+  <div id="modal-rules" class="modal hidden">
+    <div class="modal-content" style="max-width:580px;">
+      <div class="modal-header">
+        <h2>📖 กติกา & บทบาทเกมแวร์วูฟ</h2>
+        <button id="btn-close-rules" class="btn btn-ghost btn-sm">✕ ปิด</button>
+      </div>
+      <div class="rules-list">
+        <p><strong>🎯 เป้าหมาย:</strong> ฝ่ายชาวบ้านต้องโหวตกำจัดหมาป่าให้หมด ฝ่ายหมาป่าชนะเมื่อจำนวนหมาป่า ≥ ชาวบ้านที่ยังมีชีวิต</p>
+        <div class="rule-item"><strong>🐺 หมาป่า (Werewolf):</strong> กลางคืนเลือกเหยื่อร่วมกับฝูง (มีแชทลับหมาป่าคุยกันได้)</div>
+        <div class="rule-item"><strong>🔮 ผู้หยั่งรู้ (Seer):</strong> กลางคืนส่อง 1 คน รู้ว่าอยู่ฝ่ายหมาป่าหรือชาวบ้าน</div>
+        <div class="rule-item"><strong>🛡️ บอดี้การ์ด / หมอ (Doctor):</strong> กลางคืนปกป้อง 1 คน (ห้ามซ้ำคนเดิม 2 คืนติด)</div>
+        <div class="rule-item"><strong>🏹 นายพราน (Hunter):</strong> เมื่อตายสามารถยิงผู้เล่นอื่นตายตามได้ 1 คน</div>
+        <div class="rule-item"><strong>🧑‍🌾 ชาวบ้าน (Villager):</strong> ไม่มีสกิลกลางคืน ช่วยกันวิเคราะห์และโหวตตอนกลางวัน</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/sound.js"></script>
+  <script src="/shared/session.js"></script>
+  <script src="/shared/socketClient.js"></script>
+  <script src="/games/werewolf/app.js"></script>
+</body>
+</html>

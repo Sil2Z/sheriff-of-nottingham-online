@@ -97,23 +97,16 @@
   }
 
   function saveSession(code, token, name) {
-    try {
-      localStorage.setItem('son_session', JSON.stringify({ code, token, name }));
-    } catch (_) {}
+    window.HubSession.save({ gameId: 'sheriff', code, token, name });
   }
 
   function loadSession() {
-    try {
-      return JSON.parse(localStorage.getItem('son_session') || 'null');
-    } catch (_) {
-      return null;
-    }
+    const s = window.HubSession.load();
+    return s && (!s.gameId || s.gameId === 'sheriff') ? s : null;
   }
 
   function clearSession() {
-    try {
-      localStorage.removeItem('son_session');
-    } catch (_) {}
+    window.HubSession.clear();
   }
 
   function renderCardHTML(card, { selectable = false, selected = false, compact = false } = {}) {
@@ -298,21 +291,21 @@
   });
 
   // ========== HOME & LOBBY EVENTS ==========
-  $('btn-create-room').addEventListener('click', async () => {
-    const playerName = $('input-name').value.trim() || currentUser?.displayName || 'เจ้าเมือง';
+  $('btn-create-room')?.addEventListener('click', async () => {
+    const playerName = $('input-name')?.value.trim() || currentUser?.displayName || 'เจ้าเมือง';
     const roomName = $('input-room-name')?.value.trim() || '';
     SoundFX.click();
-    const res = await emitAck('room:create', { playerName, roomName, authToken });
+    const res = await emitAck('room:create', { gameId: 'sheriff', playerName, roomName, authToken });
     if (res) {
       myPlayerId = res.playerId;
       myRoomCode = res.code;
       saveSession(res.code, res.token, playerName);
-      window.history.replaceState({}, '', `?room=${res.code}`);
+      window.history.replaceState({}, '', `/play/sheriff?room=${res.code}`);
     }
   });
 
   async function joinRoomByCode(code) {
-    const playerName = $('input-name').value.trim() || currentUser?.displayName || 'พ่อค้า';
+    const playerName = $('input-name')?.value.trim() || currentUser?.displayName || 'พ่อค้า';
     const cleanCode = String(code || '').trim().toUpperCase();
     if (cleanCode.length < 4) {
       showToast('กรุณากรอกรหัสห้อง 4 ตัวอักษร', true);
@@ -324,12 +317,12 @@
       myPlayerId = res.playerId;
       myRoomCode = res.code;
       saveSession(res.code, res.token, playerName);
-      window.history.replaceState({}, '', `?room=${res.code}`);
+      window.history.replaceState({}, '', `/play/sheriff?room=${res.code}`);
     }
   }
 
-  $('btn-join-room').addEventListener('click', () => {
-    joinRoomByCode($('input-room-code').value);
+  $('btn-join-room')?.addEventListener('click', () => {
+    joinRoomByCode($('input-room-code')?.value);
   });
 
   $('btn-refresh-rooms')?.addEventListener('click', () => {
@@ -439,18 +432,14 @@
     selectedCardUids.clear();
     setMobileSidebar(false);
     $('modal-gameover').classList.add('hidden');
-    window.history.replaceState({}, '', '/');
-    showScreen('home');
-    socket.emit('rooms:get', {}, (res) => {
-      if (res?.rooms) renderRoomBrowser(res.rooms);
-    });
+    window.location.href = '/';
   }
 
-  $('btn-leave-room').addEventListener('click', () => leaveCurrentRoom(false));
+  $('btn-leave-room')?.addEventListener('click', () => leaveCurrentRoom(false));
   $('btn-leave-game')?.addEventListener('click', () => leaveCurrentRoom(true));
   $('btn-leave-gameover')?.addEventListener('click', () => leaveCurrentRoom(false));
 
-  $('btn-restart-lobby').addEventListener('click', () => {
+  $('btn-restart-lobby')?.addEventListener('click', () => {
     SoundFX.click();
     emitAck('game:restart');
   });
@@ -458,9 +447,9 @@
   // Rules Modal
   const openRules = () => $('modal-rules').classList.remove('hidden');
   const closeRules = () => $('modal-rules').classList.add('hidden');
-  $('btn-open-rules-home').addEventListener('click', openRules);
-  $('btn-open-rules-lobby').addEventListener('click', openRules);
-  $('btn-open-rules-game').addEventListener('click', openRules);
+  $('btn-open-rules-home')?.addEventListener('click', openRules);
+  $('btn-open-rules-lobby')?.addEventListener('click', openRules);
+  $('btn-open-rules-game')?.addEventListener('click', openRules);
   $('btn-close-rules').addEventListener('click', closeRules);
   $('modal-rules').addEventListener('click', (e) => {
     if (e.target === $('modal-rules')) closeRules();
@@ -1392,11 +1381,12 @@
     $('restart-wait-msg').classList.toggle('hidden', isHost);
   }
 
-  // ========== INITIAL AUTO-FILL / RECONNECT ==========
+  // ========== INITIAL AUTO-RECONNECT FROM HUB OR INVITE LINK ==========
   (async function init() {
     const params = new URLSearchParams(window.location.search);
     const urlRoom = (params.get('room') || '').toUpperCase();
     const saved = loadSession();
+    const connText = $('connecting-text');
 
     if (authToken) {
       try {
@@ -1406,32 +1396,36 @@
         const data = await r.json();
         if (data.ok && data.user) {
           currentUser = data.user;
-          $('input-name').value = currentUser.displayName;
         } else {
           authToken = '';
-          localStorage.removeItem('son_auth_token');
+          window.HubSession.setAuthToken('');
         }
       } catch (_) {}
     }
-    renderAuthPanel();
 
-    if (saved?.name && !$('input-name').value) $('input-name').value = saved.name;
-    if (urlRoom) $('input-room-code').value = urlRoom;
+    const targetCode = urlRoom || saved?.code || '';
+    if (!targetCode) {
+      window.location.href = '/';
+      return;
+    }
 
-    // Auto-reconnect if saved session matches URL room (or no URL room specified)
-    if (saved?.code && saved?.token && (!urlRoom || urlRoom === saved.code)) {
-      const res = await emitAck('room:join', {
-        code: saved.code,
-        playerName: saved.name,
-        token: saved.token,
-      });
-      if (res) {
-        myPlayerId = res.playerId;
-        myRoomCode = res.code;
-        if (res.reconnected) showToast(`เชื่อมต่อกลับเข้าห้อง ${res.code} สำเร็จ`);
-      } else {
-        clearSession();
-      }
+    if (connText) connText.textContent = `กำลังเชื่อมต่อเข้าห้อง ${targetCode}...`;
+
+    const res = await emitAck('room:join', {
+      code: targetCode,
+      playerName: saved?.name || currentUser?.displayName || 'พ่อค้า',
+      token: saved && saved.code === targetCode ? saved.token : undefined,
+      authToken,
+    });
+
+    if (res) {
+      myPlayerId = res.playerId;
+      myRoomCode = res.code;
+      saveSession(res.code, res.token, saved?.name || currentUser?.displayName || 'พ่อค้า');
+    } else {
+      clearSession();
+      if (connText) connText.textContent = 'ไม่พบห้องนี้ หรือเกมจบไปแล้ว กำลังพากลับหน้าหลัก...';
+      setTimeout(() => { window.location.href = '/'; }, 1600);
     }
   })();
 })();

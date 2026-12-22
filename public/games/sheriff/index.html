@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ผู้ตรวจการแห่งนอตทิงแฮม — Board Game Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/games/sheriff/styles.css" />
+</head>
+<body>
+  <div id="toast-container"></div>
+  <div id="reconnect-banner" class="reconnect-banner hidden">🔄 สัญญาณขาดหาย กำลังเชื่อมต่อใหม่ให้อัตโนมัติ...</div>
+
+  <!-- ========== LANDSCAPE ORIENTATION PROMPT (MOBILE PORTRAIT) ========== -->
+  <div id="rotate-overlay" class="rotate-overlay">
+    <div class="rotate-card">
+      <div class="rotate-phone-icon">📱</div>
+      <h2>แนะนำให้หมุนจอเป็นแนวนอน</h2>
+      <p>เพื่อมองเห็นกระดานตลาดนอตทิงแฮม แผงสินค้าของเพื่อน และการ์ดในมือครบทั้ง 6 ใบได้ชัดเจนและกดง่ายที่สุดครับ</p>
+      <button id="btn-dismiss-rotate" class="btn btn-ghost btn-sm">เล่นแนวตั้งต่อ</button>
+    </div>
+  </div>
+
+  <!-- ========== LOADING / CONNECTING SCREEN ========== -->
+  <section id="screen-home" class="screen active">
+    <div class="home-card" style="max-width:420px;margin:auto;text-align:center;">
+      <div class="crest-badge crest-emblem">
+        <img src="/assets/sheriff-crest.jpg" alt="Sheriff of Nottingham Crest" class="crest-img" />
+      </div>
+      <h2 class="game-title" style="font-size:1.5rem;">ผู้ตรวจการแห่งนอตทิงแฮม</h2>
+      <p class="game-subtitle" id="connecting-text">กำลังเชื่อมต่อเข้าห้องเกม...</p>
+      <div style="margin-top:14px;">
+        <a href="/" class="btn btn-ghost btn-sm">← กลับหน้าหลักรวมเกม</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== LOBBY SCREEN ========== -->
+  <section id="screen-lobby" class="screen">
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <div>
+          <span class="badge-label">ห้องรอผู้เล่น • ผู้ตรวจการฯ</span>
+          <h2 id="lobby-room-title">ผู้ตรวจการแห่งนอตทิงแฮม</h2>
+        </div>
+        <div class="room-code-box">
+          <span class="room-code-label">รหัสห้อง</span>
+          <div class="room-code-value" id="lobby-room-code">----</div>
+          <button id="btn-copy-link" class="btn btn-sm btn-ghost">📋 คัดลอกลิงก์เชิญ</button>
+        </div>
+      </div>
+
+      <div class="lobby-body">
+        <div class="lobby-players-panel">
+          <div class="panel-title-row">
+            <h3>รายชื่อผู้เล่น (<span id="lobby-player-count">0</span>/5)</h3>
+            <span class="hint-text">ต้องมี 3–5 คนจึงจะเริ่มได้</span>
+          </div>
+          <div id="lobby-players-list" class="lobby-players-list"></div>
+
+          <div class="lobby-host-controls" id="lobby-host-controls">
+            <button id="btn-add-bot" class="btn btn-secondary">🤖 เพิ่มบอท AI</button>
+            <button id="btn-start-game" class="btn btn-gold btn-lg">⚔️ เริ่มเกมเลย!</button>
+          </div>
+          <p id="lobby-wait-msg" class="wait-msg hidden">รอหัวหน้าห้องกดเริ่มเกม...</p>
+        </div>
+
+        <div class="lobby-chat-panel">
+          <h3>💬 แชทในห้อง</h3>
+          <div id="lobby-chat-messages" class="chat-messages"></div>
+          <form id="lobby-chat-form" class="chat-form">
+            <input id="lobby-chat-input" type="text" maxlength="200" placeholder="พิมพ์ข้อความคุยกับเพื่อน..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-sm">ส่ง</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="lobby-footer">
+        <button id="btn-leave-room" class="btn btn-ghost btn-sm">🚪 ออกจากห้อง / กลับหน้าหลัก</button>
+        <button id="btn-open-rules-lobby" class="btn btn-ghost btn-sm">📖 กติกาการเล่น</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== MAIN GAME SCREEN ========== -->
+  <section id="screen-game" class="screen">
+    <header class="game-topbar">
+      <div class="topbar-left">
+        <span class="topbar-room">ห้อง <strong id="game-room-code">----</strong></span>
+        <span class="topbar-round">รอบที่ <strong id="game-round">1/8</strong></span>
+        <span class="phase-pill" id="game-phase-pill">ตลาด</span>
+      </div>
+      <div class="topbar-center" id="game-status-banner">กำลังโหลด...</div>
+      <div class="topbar-right">
+        <button id="btn-mobile-chat" class="btn btn-secondary btn-sm mobile-only">
+          <span class="btn-icon" data-ui-icon="chat"></span> แชท <span id="mobile-chat-badge" class="unread-badge hidden">0</span>
+        </button>
+        <button id="btn-fullscreen" class="btn btn-ghost btn-sm icon-only-btn" title="เต็มจอ"><span class="btn-icon" data-ui-icon="fullscreen"></span></button>
+        <button id="btn-toggle-sound" class="btn btn-ghost btn-sm icon-only-btn" title="เปิด/ปิดเสียง"><span class="btn-icon" data-ui-icon="soundOn"></span></button>
+        <button id="btn-open-rules-game" class="btn btn-ghost btn-sm"><span class="btn-icon" data-ui-icon="rules"></span> กติกา</button>
+        <button id="btn-leave-game" class="btn btn-danger btn-sm" title="ออกจากห้อง"><span class="btn-icon" data-ui-icon="exit"></span> ออก</button>
+      </div>
+    </header>
+
+    <div class="game-layout">
+      <main class="game-board tabletop-arena">
+        <div id="players-strip" class="opponents-rim"></div>
+        <div class="table-center-wrapper">
+          <div id="center-stage" class="center-stage table-center-mat"></div>
+          <div id="inspection-banner" class="inspection-banner hidden"></div>
+        </div>
+        <div class="player-dock my-table-edge">
+          <div class="dock-header">
+            <div class="dock-identity">
+              <span id="my-role-badge" class="role-badge">พ่อค้า</span>
+              <span id="my-name" class="my-name">-</span>
+              <span class="gold-pill">🪙 <strong id="my-gold">50</strong></span>
+            </div>
+            <div class="dock-stand-summary" id="my-stand-summary"></div>
+          </div>
+          <div id="hand-action-bar" class="hand-action-bar hidden"></div>
+          <div id="my-hand" class="my-hand"></div>
+        </div>
+      </main>
+
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+      <aside id="game-sidebar" class="game-sidebar">
+        <div class="sidebar-mobile-header mobile-only">
+          <strong>💬 แชทเจรจา & บันทึกเกม</strong>
+          <button id="btn-close-sidebar" class="btn btn-ghost btn-sm">✕ ปิด</button>
+        </div>
+        <div class="sidebar-tabs">
+          <button class="sidebar-tab active" data-tab="chat">💬 แชทเจรจา</button>
+          <button class="sidebar-tab" data-tab="log">📜 บันทึกเกม</button>
+        </div>
+
+        <div id="tab-chat" class="sidebar-panel active">
+          <div id="game-chat-messages" class="chat-messages"></div>
+          <div class="quick-phrases">
+            <button class="quick-chip" data-phrase="ของแท้ 100% ครับท่าน เปิดดูได้เลย!">😇 ของแท้ 100%</button>
+            <button class="quick-chip" data-phrase="ช่วยปล่อยผ่านเถอะครับ มีสินบนให้!">💰 เสนอสินบน</button>
+            <button class="quick-chip" data-phrase="น่าสงสัยมาก... จ่ายมาเท่าไหร่ดี?">🧐 น่าสงสัย</button>
+            <button class="quick-chip" data-phrase="อย่าไปเชื่อมัน มันขนของเถื่อนแน่ๆ!">😈 ยุผู้ตรวจการ</button>
+          </div>
+          <form id="game-chat-form" class="chat-form">
+            <input id="game-chat-input" type="text" maxlength="200" placeholder="เจรจา / บลัฟ / พิมพ์แชท..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-sm">ส่ง</button>
+          </form>
+        </div>
+
+        <div id="tab-log" class="sidebar-panel">
+          <div id="game-log-list" class="log-list"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ========== GAME OVER MODAL ========== -->
+  <div id="modal-gameover" class="modal hidden">
+    <div class="modal-content modal-lg">
+      <div class="gameover-header">
+        <div class="trophy-icon">🏆</div>
+        <h2>สรุปผลคะแนน — ผู้ชนะแห่งนอตทิงแฮม!</h2>
+        <p id="winner-subtitle"></p>
+      </div>
+      <div id="gameover-rankings" class="gameover-rankings"></div>
+      <div id="gameover-bonuses" class="gameover-bonuses"></div>
+      <div class="modal-actions" style="gap:10px;flex-wrap:wrap;">
+        <button id="btn-restart-lobby" class="btn btn-gold btn-lg hidden">🔄 กลับห้องรอเล่นใหม่</button>
+        <button id="btn-leave-gameover" class="btn btn-secondary btn-lg">🚪 กลับหน้าหลัก</button>
+        <p id="restart-wait-msg" class="hint-text hidden">รอหัวหน้าห้องกดเล่นรอบใหม่...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== RULES MODAL ========== -->
+  <div id="modal-rules" class="modal hidden">
+    <div class="modal-content modal-lg">
+      <div class="modal-header">
+        <h2>📖 กติกาเกมผู้ตรวจการแห่งนอตทิงแฮม</h2>
+        <button id="btn-close-rules" class="btn btn-ghost btn-sm">✕ ปิด</button>
+      </div>
+      <div class="rules-body">
+        <div class="rules-section">
+          <h3>🎯 เป้าหมายของเกม</h3>
+          <p>สะสมความมั่งคั่งให้ได้มากที่สุดจาก <strong>เหรียญทอง + สินค้าถูกกฎหมาย + สินค้าเถื่อน + โบนัส King/Queen</strong> เมื่อทุกคนผลัดกันเป็นผู้ตรวจการครบตามกำหนด (3 คน = คนละ 3 รอบ, 4–5 คน = คนละ 2 รอบ)</p>
+        </div>
+        <div class="rules-section">
+          <h3>🔄 4 ขั้นตอนหลักในแต่ละรอบ</h3>
+          <ol>
+            <li><strong>ตลาดแลกเปลี่ยน (Market):</strong> ทิ้งการ์ด 0–5 ใบ แล้วจั่วคืนให้ครบ 6 ใบ (จากกองจั่ว หรือกองทิ้งซ้าย/ขวา)</li>
+            <li><strong>จัดสินค้าใส่ถุง (Load Bag):</strong> แอบเลือกสินค้า 1–5 ชิ้นใส่ถุงผ้าแล้วปิดถุง (ใส่ของเถื่อนปนได้!)</li>
+            <li><strong>ประกาศสินค้า (Declaration):</strong> บอกจำนวนตามจริง แต่เลือกประกาศชนิดเป็น <em>สินค้าถูกกฎหมาย 1 ชนิด</em></li>
+            <li><strong>ตรวจค้น & เจรจาสินบน (Inspection):</strong> เสนอสินบนเพื่อผ่านด่าน หากโดนเปิดตรวจแล้วพูดจริง ผู้ตรวจการจ่ายค่าปรับ หากโกหกโดนยึดและเสียค่าปรับ</li>
+          </ol>
+        </div>
+        <div class="rules-section">
+          <h3>🃏 ตารางมูลค่าสินค้าและโบนัส</h3>
+          <div class="rules-goods-grid">
+            <div class="rules-good legal">🍎 แอปเปิ้ล — มูลค่า 2 | ปรับ 2 | King +20 / Queen +10</div>
+            <div class="rules-good legal">🧀 ชีส — มูลค่า 3 | ปรับ 2 | King +15 / Queen +10</div>
+            <div class="rules-good legal">🍞 ขนมปัง — มูลค่า 3 | ปรับ 2 | King +15 / Queen +10</div>
+            <div class="rules-good legal">🍗 ไก่ — มูลค่า 4 | ปรับ 2 | King +10 / Queen +5</div>
+            <div class="rules-good contraband">🌶️ พริกไทย (เถื่อน) — มูลค่า 6 | ปรับ 4</div>
+            <div class="rules-good contraband">🍯 เหล้าน้ำผึ้ง (เถื่อน) — มูลค่า 7 | ปรับ 4</div>
+            <div class="rules-good contraband">🧣 ผ้าไหม (เถื่อน) — มูลค่า 8 | ปรับ 4</div>
+            <div class="rules-good contraband">🏹 หน้าไม้ (เถื่อน) — มูลค่า 9 | ปรับ 4</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/sound.js"></script>
+  <script src="/shared/session.js"></script>
+  <script src="/games/sheriff/icons.js"></script>
+  <script src="/games/sheriff/app.js"></script>
+</body>
+</html>

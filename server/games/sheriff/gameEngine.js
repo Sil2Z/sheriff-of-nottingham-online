@@ -20,6 +20,8 @@ function generateRoomCode() {
 
 class GameRoom {
   constructor(code, hostName, socketId, roomName = '', hostUser = null) {
+    this.gameId = 'sheriff';
+    this.gameName = 'ผู้ตรวจการแห่งนอตทิงแฮม';
     this.code = code;
     this.phase = PHASES.LOBBY;
     this.players = [];
@@ -66,6 +68,9 @@ class GameRoom {
     const host = this.getPlayer(this.hostId);
     return {
       code: this.code,
+      gameId: this.gameId,
+      gameName: this.gameName,
+      playPath: '/play/sheriff',
       roomName: this.roomName,
       hostName: host?.name || 'หัวหน้าห้อง',
       phase: this.phase,
@@ -845,6 +850,29 @@ class GameRoom {
     this.addLog('กลับสู่ห้องรอเล่นเพื่อเริ่มเกมใหม่', 'system');
   }
 
+  getResultsForStats() {
+    if (!this.finalScores?.rankings?.length) return [];
+    const winnerId = this.finalScores.rankings[0].playerId;
+    const out = [];
+    for (const r of this.finalScores.rankings) {
+      const player = this.getPlayer(r.playerId);
+      if (!player || !player.userId || player.isBot) continue;
+      out.push({
+        userId: player.userId,
+        playerId: player.id,
+        isWin: r.playerId === winnerId,
+        score: r.total,
+        gold: r.gold,
+        extra: {},
+      });
+    }
+    return out;
+  }
+
+  destroy() {
+    // Sheriff has no background timers to clear
+  }
+
   /**
    * Build sanitized state for a specific player (hides other players' hands, bags, and contraband)
    */
@@ -886,6 +914,8 @@ class GameRoom {
 
     return {
       code: this.code,
+      gameId: this.gameId,
+      gameName: this.gameName,
       roomName: this.roomName,
       phase: this.phase,
       hostId: this.hostId,
