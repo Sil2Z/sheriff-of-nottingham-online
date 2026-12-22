@@ -13,6 +13,11 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
+  pingInterval: 15000,
+  pingTimeout: 35000,
+  connectionStateRecovery: {
+    maxDisconnectionDuration: 2 * 60 * 1000,
+  },
 });
 
 app.use(express.json());
@@ -196,6 +201,17 @@ io.on('connection', (socket) => {
   socket.on('rooms:get', (_payload, cb) => {
     if (typeof cb === 'function') cb({ ok: true, rooms: getRoomList() });
     else socket.emit('rooms:list', getRoomList());
+  });
+
+  socket.on('room:sync', (_payload, cb) => {
+    const { room, player } = getRoomForSocket(socket);
+    if (!room || !player) {
+      if (typeof cb === 'function') cb({ ok: false, error: 'ไม่ได้อยู่ในห้อง' });
+      return;
+    }
+    player.connected = true;
+    socket.emit('game:state', room.getStateForPlayer(player.id));
+    if (typeof cb === 'function') cb({ ok: true });
   });
 
   socket.on('room:create', async ({ playerName, roomName, authToken }, cb) => {
@@ -504,7 +520,7 @@ io.on('connection', (socket) => {
       if (!room || !player) throw new Error('คุณไม่ได้อยู่ในห้อง');
       const msg = room.addChat(player.id, text);
       if (typeof cb === 'function') cb({ ok: true, msg });
-      if (msg) broadcastRoom(room);
+      if (msg) io.to(room.code).emit('chat:message', msg);
     } catch (err) {
       safeEmitError(cb, err.message);
     }

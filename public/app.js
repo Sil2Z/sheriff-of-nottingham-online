@@ -67,7 +67,25 @@
 
   function emitAck(event, payload = {}) {
     return new Promise((resolve) => {
+      if (!socket.connected) {
+        socket.connect();
+        showToast('กำลังเชื่อมต่อเซิร์ฟเวอร์ใหม่ กรุณารอสักครู่แล้วกดอีกครั้ง', true);
+        resolve(null);
+        return;
+      }
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        showToast('การเชื่อมต่อช้า กำลังซิงค์ข้อมูลห้องใหม่...', true);
+        if (myRoomCode) socket.emit('room:sync');
+        resolve(null);
+      }, 7000);
+
       socket.emit(event, payload, (res) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         if (!res || !res.ok) {
           showToast(res?.error || 'เกิดข้อผิดพลาด', true);
           resolve(null);
@@ -576,6 +594,69 @@
   });
 
   socket.on('game:error', ({ error }) => showToast(error, true));
+
+  // Auto-rejoin room after brief network drops, mobile lock screen, or app switching
+  let hasConnectedBefore = false;
+  socket.on('connect', async () => {
+    $('reconnect-banner')?.classList.add('hidden');
+    if (!hasConnectedBefore) {
+      hasConnectedBefore = true;
+      return;
+    }
+    const saved = loadSession();
+    if (saved?.code && saved?.token) {
+      const res = await emitAck('room:join', {
+        code: saved.code,
+        playerName: saved.name,
+        token: saved.token,
+        authToken,
+      });
+      if (res) {
+        myPlayerId = res.playerId;
+        myRoomCode = res.code;
+      } else {
+        clearSession();
+      }
+    } else {
+      socket.emit('rooms:get');
+    }
+  });
+
+  socket.on('disconnect', () => {
+    $('reconnect-banner')?.classList.remove('hidden');
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (!socket.connected) {
+        socket.connect();
+      } else if (myRoomCode) {
+        socket.emit('room:sync');
+      } else {
+        socket.emit('rooms:get');
+      }
+    }
+  });
+
+  // Live chat append without re-rendering center board / wiping bribe inputs
+  socket.on('chat:message', (msg) => {
+    if (!state || !msg) return;
+    state.chat = state.chat || [];
+    if (state.chat.some((m) => m.id === msg.id)) return;
+    state.chat.push(msg);
+    if (state.chat.length > 100) state.chat.shift();
+
+    if (state.phase === 'lobby') {
+      renderChatList($('lobby-chat-messages'), state.chat);
+    } else {
+      renderChatList($('game-chat-messages'), state.chat);
+      if (!isMobileSidebarOpen) {
+        unreadChatCount++;
+        updateMobileChatBadge();
+      }
+    }
+    lastSeenChatCount = state.chat.length;
+  });
 
   // ========== RENDER LOBBY ==========
   function renderLobby() {
